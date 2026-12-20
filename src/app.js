@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var VER = 'v0.3.0';
+  var VER = 'v0.4.0';
   var API = '/portal/api/';
   var BASE = '/portal';
   var HOME = BASE + '/home';
@@ -31,7 +31,7 @@
 
   var root, logo;
 
-  var NAV = [['', 'Home'], ['sprint', 'Sprint plan'], ['menu', 'Menu']];
+  var NAV = [['', 'Home'], ['sprint', 'Sprint plan'], ['sign', 'Sign'], ['menu', 'Menu']];
   function frame(inner, who, tab) {
     var brand = logo
       ? '<img class="yp-logo" src="' + esc(logo) + '" alt="YellowDolphins">'
@@ -115,7 +115,7 @@
     loading();
   }
 
-  var ME = null, CACHE = {};
+  var ME = null, CACHE = {}, SPV = {};
   function eur(n) { return '\u20ac' + Number(n || 0).toLocaleString('en-US'); }
   function cr(n) { return (Math.round(n * 10) / 10) + (n === 1 ? ' credit' : ' credits'); }
   function get(key) {
@@ -165,6 +165,7 @@
       if (!r.ok) return fail(r, 'sprint');
       CACHE.sprint = null;
       var p = r.plan;
+      if (p) SPV['sp:' + p.sp] = p.v;
       if (!p) { frame('<p class="yp-kicker">Sprint plan</p><h1>No plan yet</h1><p>Your sprint plan will appear here once we have prepared it with you.</p>', who(), 'sprint'); return; }
       var used = 0, inc = 0;
       p.lines.forEach(function (l) { var t = l.c.reduce(function (a, b) { return a + b; }, 0); if (l.k === 'b') used += t; if (l.k === 'd') inc -= t; });
@@ -189,8 +190,9 @@
       else if (p.status === 'returned') dec = '<div class="yp-note">You asked for changes' + (p.decidedAt ? ' on ' + esc(day(p.decidedAt)) : '') + '. We are working on a new version.' + (p.note ? '<br><em>' + esc(p.note) + '</em>' : '') + '</div>';
       var act = '';
       if (p.status === 'open') {
-        if (!r.canDecide) act = '<div class="yp-card yp-act"><div class="yp-sec"><h2>Waiting for approval</h2><p>The One Approver of your team reviews and approves this plan.</p></div></div>';
-        else if (p.extra > 0) act = '<div class="yp-card yp-act"><div class="yp-sec"><h2>Ready to sign</h2><p>This plan includes ' + esc(cr(p.extra)) + ' on top of your box. Because that adds to your fee, your Contract Signer signs it with a code by text message. We will let them know.</p></div></div>';
+        if (p.extra > 0) act = '<div class="yp-card yp-act"><div class="yp-sec"><h2>Ready to sign</h2><p>This plan includes ' + esc(cr(p.extra)) + ' on top of your box, so your Contract Signer signs it with a code by text message.</p><a class="yp-btn" href="' + HOME + '#/sign/sp:' + encodeURIComponent(p.sp) + '">Open the signing page</a></div></div>';
+        else if (!r.canDecide) act = '<div class="yp-card yp-act"><div class="yp-sec"><h2>Waiting for approval</h2><p>The One Approver of your team reviews and approves this plan.</p></div></div>';
+        else if (p.extra > 0) act = '<div class="yp-card yp-act"><div class="yp-sec"><h2>Ready to sign</h2><p>This plan includes ' + esc(cr(p.extra)) + ' on top of your box. Because that adds to your fee, your Contract Signer signs it with a code by text message.</p><a class="yp-btn" href="' + HOME + '#/sign/sp:' + encodeURIComponent(p.sp) + '">Open the signing page</a></div></div>';
         else act = '<div class="yp-card yp-act"><div class="yp-sec"><h2>Your decision</h2><p>Happy with the plan? Approve it and we start cooking. Something to change? Tell us what, and we send a new version.</p>' +
           '<div class="yp-row" style="justify-content:flex-start"><button type="button" class="yp-btn" data-ok>Approve the plan</button><button type="button" class="yp-btn ghost" data-ret>Ask for changes</button></div>' +
           '<form class="yp-ret" hidden><div class="yp-field"><label for="yp-note">What should we change?</label><textarea id="yp-note" rows="4" maxlength="1000"></textarea></div><button class="yp-btn" type="submit">Send to YellowDolphins</button></form>' +
@@ -225,6 +227,99 @@
       okb.addEventListener('click', function () { decide('approve', '', okb); });
       retb.addEventListener('click', function () { form.hidden = false; $('#yp-note', root).focus(); });
       form.addEventListener('submit', function (e) { e.preventDefault(); decide('return', $('#yp-note', root).value, $('button[type=submit]', form)); });
+    });
+  }
+
+  function fingerprint() {
+    var parts = [navigator.userAgent, navigator.language, (Intl.DateTimeFormat().resolvedOptions().timeZone || ''), screen.width + 'x' + screen.height + 'x' + (window.devicePixelRatio || 1), navigator.platform || '', navigator.hardwareConcurrency || ''].join('|');
+    if (!window.crypto || !crypto.subtle) return Promise.resolve('');
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(parts)).then(function (b) {
+      return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    }, function () { return ''; });
+  }
+
+  function viewSignList() {
+    call('sign/list').then(function (r) {
+      if (!r.ok) return fail(r, 'sign');
+      var open = r.items.filter(function (x) { return x.status === 'open'; }), done = r.items.filter(function (x) { return x.status === 'signed'; });
+      var row = function (x) {
+        return '<a class="yp-card yp-doc" href="' + HOME + '#/sign/' + encodeURIComponent(x.id) + '"><span class="yp-tag' + (x.status === 'open' ? ' x' : '') + '">' + (x.status === 'open' ? 'To sign' : 'Signed') + '</span>' + (x.test ? ' <span class="yp-tag">Test</span>' : '') +
+          '<strong>' + esc(x.title) + '</strong><span class="yp-muted">' + esc(day(x.at)) + '</span></a>';
+      };
+      frame('<p class="yp-kicker">Sign</p><h1>Documents to sign</h1>' +
+        '<p>' + (r.canSign ? 'As Contract Signer you sign agreements, box changes, extra credits and sprint plans with extra credits here, with a code by text message.' : 'Agreements and orders are signed here by the Contract Signer of your team. You can read them.') + '</p>' +
+        (open.length ? '<div class="yp-docs">' + open.map(row).join('') + '</div>' : '<div class="yp-note">Nothing to sign right now.</div>') +
+        (done.length ? '<h2 class="yp-h">Signed</h2><div class="yp-docs">' + done.map(row).join('') + '</div>' : ''), who(), 'sign');
+    });
+  }
+
+  function viewSign(id) {
+    call('sign/get', { id: id }).then(function (r) {
+      if (r.status === 404) { location.hash = '#/sign'; return; }
+      if (!r.ok) return fail(r, 'sign');
+      var it = r.item;
+      if (it.status === 'signed' && it.kh) return viewSigned(it.kh);
+      var termsLink = r.terms ? '<p class="yp-muted">This document falls under our Terms &amp; Conditions, version ' + r.terms.v + '. <button type="button" class="yp-link" data-terms>Read the Terms &amp; Conditions</button></p><div class="yp-terms" hidden></div>' : '';
+      var box;
+      if (!r.canSign) box = '<div class="yp-card yp-act"><div class="yp-sec"><h2>Signed by your Contract Signer</h2><p>Only the Contract Signer of your team can sign this document.</p></div></div>';
+      else if (!r.hasMobile) box = '<div class="yp-card yp-act"><div class="yp-sec"><h2>We need your mobile number</h2><p>To sign, we send a code to your mobile phone. We do not have your mobile number yet. Please ask us on your Slack channel to add it.</p></div></div>';
+      else box = '<div class="yp-card yp-act"><div class="yp-sec"><h2>Sign with a code</h2>' +
+        '<p>We send a 6-digit code by text message to <strong>' + esc(r.mobile) + '</strong>. Entering it signs this document electronically, as a legally binding signature.</p>' +
+        '<label class="yp-check"><input type="checkbox" data-agree> I have read this document and the Terms &amp; Conditions, and I am authorized to sign for ' + esc(ME.co.name) + (/\.$/.test(ME.co.name) ? '' : '.') + '</label>' +
+        '<button type="button" class="yp-btn" data-send disabled>Send me a code</button>' +
+        '<form class="yp-code-f" hidden novalidate><div class="yp-field"><label for="yp-sc">Code from the text message</label><input id="yp-sc" class="yp-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div>' +
+        '<div class="yp-row" style="justify-content:flex-start"><button class="yp-btn" type="submit">Sign</button><button type="button" class="yp-link" data-again>Send a new code</button></div></form>' +
+        '<div data-err></div></div></div>';
+      frame('<p><a class="yp-link" href="' + HOME + '#/sign">\u2190 All documents</a></p><p class="yp-kicker">' + esc(it.kindName) + (it.test ? ' · Test' : '') + '</p><h1>' + esc(it.title) + '</h1>' +
+        '<div class="yp-card yp-paper"><pre>' + esc(it.body) + '</pre></div>' + termsLink + box, who(), 'sign');
+      var tb = $('[data-terms]', root);
+      if (tb) tb.addEventListener('click', function () {
+        var el = $('.yp-terms', root); el.hidden = !el.hidden;
+        if (!el.hidden && !el.textContent) { el.innerHTML = '<div class="yp-load">Loading…</div>'; call('terms').then(function (t) { el.innerHTML = t.ok ? '<div class="yp-card yp-paper"><pre>' + esc(t.terms.body) + '</pre></div>' : '<div class="yp-err">' + esc(msg(t)) + '</div>'; }); }
+      });
+      if (!r.canSign || !r.hasMobile) return;
+      var agree = $('[data-agree]', root), send = $('[data-send]', root), form = $('.yp-code-f', root), err = $('[data-err]', root), sc = $('#yp-sc', root);
+      var M2 = { code: 'That code does not work. Check it, or ask for a new one.', slow: 'Too many tries. Please wait a few minutes and try again.', sms: 'We could not send the text message just now. Please try again in a minute.', version: 'This plan changed in the meantime. Reload the page to see the latest version.', state: 'This document can no longer be signed. Reload the page.', mobile: 'We do not have your mobile number yet.' };
+      function show(x) { err.innerHTML = '<div class="yp-err" role="alert">' + esc(M2[x.reason] || msg(x)) + '</div>'; }
+      agree.addEventListener('change', function () { send.disabled = !agree.checked; });
+      function sendCode(btn) {
+        btn.disabled = true; err.innerHTML = '';
+        call('sign/code', { id: it.id }).then(function (x) {
+          btn.disabled = false;
+          if (!x.ok) return show(x);
+          send.hidden = true; agree.disabled = true; form.hidden = false; sc.value = ''; sc.focus();
+          err.innerHTML = '<div class="yp-note" role="status">Code sent to ' + esc(x.mobile) + '. It works for ten minutes.</div>';
+        });
+      }
+      send.addEventListener('click', function () { sendCode(send); });
+      $('[data-again]', root).addEventListener('click', function (e) { sendCode(e.target); });
+      sc.addEventListener('input', function () { sc.value = sc.value.replace(/\D/g, '').slice(0, 6); });
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var b = $('button[type=submit]', form); if (b.disabled) return;
+        if (sc.value.length !== 6) return show({ reason: 'code' });
+        b.disabled = true; b.textContent = 'Signing…'; err.innerHTML = '';
+        fingerprint().then(function (fp) {
+          return call('sign/verify', { id: it.id, code: sc.value, fp: fp, v: r.item.v || '' });
+        }).then(function (x) {
+          if (x.ok) { CACHE.sprint = null; CACHE.box = null; return viewSigned(x.kh, 'Signed. Thank you. Your signed copy and signing record are below.'); }
+          b.disabled = false; b.textContent = 'Sign'; show(x);
+        });
+      });
+    });
+  }
+
+  function viewSigned(kh, flash) {
+    call('signed', { kh: kh }).then(function (r) {
+      if (!r.ok) return fail(r, 'sign');
+      var d = r.doc;
+      frame((flash ? '<div class="yp-note" role="status">' + esc(flash) + '</div>' : '') +
+        '<p><a class="yp-link" href="' + HOME + '#/sign">\u2190 All documents</a></p><p class="yp-kicker">' + esc(d.kindName) + (d.test ? ' · Test' : '') + '</p><h1>' + esc(d.kindName + ' ' + d.ref) + '</h1>' +
+        '<p><span class="yp-pill ok">Signed</span> <span class="yp-muted">' + esc(day(d.signedAt)) + ' by ' + esc(d.signer) + '</span></p>' +
+        (d.body ? '<div class="yp-card yp-paper"><pre>' + esc(d.body) + '</pre></div>' : '') +
+        '<h2 class="yp-h">Signing record</h2><div class="yp-card yp-paper"><pre>' + esc(d.rec) + '</pre></div>' +
+        '<p class="yp-muted">Record key (SHA-256): <code>' + esc(d.kh) + '</code></p>', who(), 'sign');
+      window.scrollTo(0, 0);
     });
   }
 
@@ -294,6 +389,7 @@
   function route() {
     var h = location.hash.replace(/^#\/?/, '').split('/');
     if (h[0] === 'sprint') return viewSprint(h[1] ? decodeURIComponent(h[1]) : '');
+    if (h[0] === 'sign') return h[1] ? viewSign(decodeURIComponent(h[1])) : viewSignList();
     if (h[0] === 'menu') {
       if (!h[1]) return viewMenu();
       if (/^g\d$/.test(h[1])) return viewMenu(h[1].slice(1));

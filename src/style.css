@@ -105,3 +105,14 @@ font-family:'Open Sans',Arial,sans-serif;font-size:16px;line-height:26px;color:v
 #yldp .yp-lines .yp-tot::before{content:'Credits'}
 }
 @media (min-width:720px){#yldp .yp-months{grid-template-columns:1fr 1fr 1fr}#yldp .yp-agrs{grid-template-columns:1fr 1fr 1fr}}
+#yldp .yp-docs{display:grid;grid-template-columns:1fr;gap:12px}
+#yldp .yp-doc{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:18px 20px;color:var(--body);text-decoration:none}
+#yldp .yp-doc strong{flex:1 1 220px;color:var(--ink)}
+#yldp .yp-doc:hover{box-shadow:0 4px 16px rgba(20,20,20,.10)}
+#yldp .yp-paper{margin:16px 0}
+#yldp .yp-paper pre{margin:0;white-space:pre-wrap;word-break:break-word;font-family:'Open Sans',Arial,sans-serif;font-size:15px;line-height:24px;color:var(--ink)}
+#yldp .yp-terms .yp-paper{max-height:480px;overflow:auto}
+#yldp .yp-check{display:flex;gap:10px;align-items:flex-start;margin:0 0 18px;font-weight:400;font-size:15px;line-height:23px;color:var(--body)}
+#yldp .yp-check input{flex:0 0 20px;width:20px;height:20px;margin-top:2px;accent-color:var(--navy)}
+#yldp .yp-code-f{margin-top:8px}
+#yldp code{font-size:13px;word-break:break-all}
