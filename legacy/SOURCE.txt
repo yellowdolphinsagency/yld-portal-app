@@ -1,0 +1,1 @@
+Snapshot of toqello-app at ef53640 (20 Dec 2026), the starting point for the agency screens: sprint plans (yds.js), Menu (ydm.js), orders and signing (ydo.js, sign/), the Kitchen contract parts (ydk.js, ydkc.js). Not served; parts move to src/ as the portal is built.
