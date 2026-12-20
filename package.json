@@ -2,5 +2,5 @@
   "name": "yld-portal-app",
   "private": true,
   "scripts": { "build": "node build.js" },
-  "devDependencies": { "terser": "5.36.0" }
+  "devDependencies": { "terser": "5.51.3" }
 }
