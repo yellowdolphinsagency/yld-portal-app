@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var VER = 'v0.2.0';
+  var VER = 'v0.2.1';
   var API = '/portal/api/';
   var BASE = '/portal';
   var HOME = BASE + '/home';
@@ -137,7 +137,9 @@
       '<div><dt>Credits</dt><dd>' + esc(line) + '</dd></div>' +
       (b.sprint && !b.custom ? '<div><dt>Per 90-day sprint</dt><dd>' + esc(cr(b.sprint)) + '</dd></div>' : '') +
       (b.amount ? '<div><dt>Sprint fee</dt><dd>' + esc(eur(b.amount)) + ' <span class="yp-muted">excl. VAT</span></dd></div>' : '') +
-      (b.xoff ? '<div><dt>Extra credits</dt><dd>' + b.xoff + '% off</dd></div>' : '') +
+      (b.extra ? '<div><dt>Extra credits</dt><dd>' + esc(cr(b.extra)) + '</dd></div>' : '') +
+      (b.setup ? '<div><dt>Engine Setup, one-off</dt><dd>' + esc(eur(b.setup)) + ' <span class="yp-muted">excl. VAT</span></dd></div>' : '') +
+      (b.xoff ? '<div><dt>Discount on extra credits</dt><dd>' + b.xoff + '%</dd></div>' : '') +
       '</dl><a class="yp-link" href="' + HOME + '#/menu">See what you can cook with it</a></div></div>';
   }
 
