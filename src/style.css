@@ -1,0 +1,42 @@
+#yldp{--ink:#141414;--body:#333333;--muted:#555555;--rule:#E3E7ED;--page:#F2F3F5;--card:#FFFFFF;--navy:#1D335B;--blue:#009FE3;--blue-t:#0A6FA3;--yellow:#FEC800;--orange:#F19034;--orange-t:#A34F10;--err:#B3261E;
+font-family:'Open Sans',Arial,sans-serif;font-size:16px;line-height:26px;color:var(--body);background:var(--page);min-height:100vh;box-sizing:border-box;-webkit-font-smoothing:antialiased}
+#yldp *,#yldp *::before,#yldp *::after{box-sizing:border-box}
+#yldp .yp-top{background:var(--navy);background-image:linear-gradient(160deg,#009FE3 0%,#0A6FA3 45%,#1D335B 100%);color:#FFFFFF}
+#yldp .yp-bar{max-width:1040px;margin:0 auto;padding:16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+#yldp .yp-logo{display:block;height:28px;width:auto}
+#yldp .yp-word{font-family:'Bebas Neue',Impact,Arial,sans-serif;font-size:28px;line-height:28px;letter-spacing:.5px;color:#FFFFFF;text-decoration:none}
+#yldp .yp-who{display:flex;align-items:center;gap:12px;font-size:14px;line-height:20px}
+#yldp .yp-bar>a{flex-shrink:0}
+#yldp .yp-who{min-width:0}
+#yldp .yp-who span{display:none;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#yldp .yp-who .yp-link{white-space:nowrap}
+#yldp .yp-main{max-width:1040px;margin:0 auto;padding:28px 16px 56px}
+#yldp .yp-narrow{max-width:440px;margin:0 auto}
+#yldp .yp-card{background:var(--card);border-radius:16px;padding:24px;box-shadow:0 1px 2px rgba(20,20,20,.06)}
+#yldp .yp-sec{border-top:8px solid var(--yellow);padding-top:20px}
+#yldp .yp-sec.blue{border-color:var(--blue)}#yldp .yp-sec.orange{border-color:var(--orange)}
+#yldp .yp-kicker{margin:0 0 4px;font-family:'Bebas Neue',Impact,Arial,sans-serif;font-size:22px;line-height:26px;letter-spacing:1px;color:var(--orange-t)}
+#yldp h1,#yldp h2{margin:0 0 12px;font-family:'Bebas Neue',Impact,Arial,sans-serif;font-weight:400;color:var(--ink)}
+#yldp h1{font-size:40px;line-height:42px}#yldp h2{font-size:30px;line-height:32px}
+#yldp p{margin:0 0 16px}
+#yldp .yp-muted{color:var(--muted);font-size:14px;line-height:22px}
+#yldp label{display:block;margin:0 0 6px;font-weight:600;font-size:14px;line-height:20px;color:var(--ink)}
+#yldp input{display:block;width:100%;height:48px;padding:0 14px;border:1px solid #C9D0DA;border-radius:10px;background:#FFFFFF;font:inherit;font-size:16px;color:var(--ink);outline:none}
+#yldp input:focus{border-color:var(--blue-t);box-shadow:0 0 0 3px rgba(0,159,227,.25)}
+#yldp input.yp-code{font-size:28px;letter-spacing:10px;font-weight:700;text-align:center}
+#yldp .yp-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 26px;border:0;border-radius:28px;background:var(--yellow);color:var(--ink);font:inherit;font-weight:700;font-size:16px;line-height:20px;cursor:pointer;text-decoration:none}
+#yldp .yp-btn:hover{background:#FFD633}#yldp .yp-btn:focus-visible{outline:3px solid var(--blue-t);outline-offset:2px}
+#yldp .yp-btn[disabled]{opacity:.6;cursor:default}
+#yldp .yp-btn.full{width:100%}
+#yldp .yp-link{background:none;border:0;padding:0;font:inherit;font-size:14px;color:var(--blue-t);text-decoration:underline;cursor:pointer}
+#yldp .yp-top .yp-link{color:#FFFFFF}
+#yldp .yp-field{margin:0 0 18px}
+#yldp .yp-err{margin:0 0 16px;padding:12px 14px;border-radius:10px;background:#FDECEA;color:var(--err);font-size:14px;line-height:22px}
+#yldp .yp-note{margin:0 0 16px;padding:12px 14px;border-radius:10px;background:#EAF6FC;color:#0B4F75;font-size:14px;line-height:22px}
+#yldp .yp-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}
+#yldp .yp-grid{display:grid;grid-template-columns:1fr;gap:16px;margin-top:20px}
+#yldp .yp-foot{max-width:1040px;margin:0 auto;padding:0 16px 32px;font-size:13px;line-height:20px;color:var(--muted);text-align:center}
+#yldp .yp-foot a{color:var(--muted)}
+#yldp .yp-load{padding:64px 16px;text-align:center;color:var(--muted)}
+#yldp .yp-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (min-width:720px){#yldp .yp-bar{padding:18px 24px}#yldp .yp-main{padding:48px 24px 72px}#yldp .yp-card{padding:32px}#yldp h1{font-size:52px;line-height:52px}#yldp .yp-grid{grid-template-columns:1fr 1fr}#yldp .yp-logo{height:32px}#yldp .yp-who span{display:block}}
