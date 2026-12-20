@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var VER = 'v0.2.1';
+  var VER = 'v0.3.0';
   var API = '/portal/api/';
   var BASE = '/portal';
   var HOME = BASE + '/home';
@@ -31,7 +31,7 @@
 
   var root, logo;
 
-  var NAV = [['', 'Home'], ['menu', 'Menu']];
+  var NAV = [['', 'Home'], ['sprint', 'Sprint plan'], ['menu', 'Menu']];
   function frame(inner, who, tab) {
     var brand = logo
       ? '<img class="yp-logo" src="' + esc(logo) + '" alt="YellowDolphins">'
@@ -143,14 +143,101 @@
       '</dl><a class="yp-link" href="' + HOME + '#/menu">See what you can cook with it</a></div></div>';
   }
 
+  var ST = { open: ['Waiting for your approval', 'yp-pill warn'], returned: ['Changes requested', 'yp-pill'], approved: ['Approved', 'yp-pill ok'], msa: ['Approved with your contract', 'yp-pill ok'] };
+  var MC = { ct: 'Contacts in your CRM', en: 'Contacts enriched', li: 'People posting on LinkedIn', gsc: 'Clicks from Google (28 days)', ai: 'Website visits from AI assistants', auto: 'Emails sent by your flows (month)', cr: 'Email click rate', ev: 'Event sign-ups', lead: 'New leads (month)', sig: 'ICP accounts showing signals', flw: 'Flows sending email (month)', org: 'Visits from Google search (month)', shw: 'Event show-up rate', cor: 'Campaign open rate', ccr: 'Campaign click rate' };
+  var AG = [['Start of sprint', 'Kick-off', 'We lock the goal, the themes and the timing together.'], ['Prerequisite', 'Input and access', 'Access to the tools, data and people we need, from day one.'], ['Decision-making', 'The One Approver', 'One decision-maker, so copy and screens never stall.'], ['Response time', 'Quick alignment', 'Feedback within 2 business days keeps the plan on track.'], ['In between', 'Check-in', '30 minutes every two weeks on progress and priorities.'], ['End of sprint', 'Sprint review', 'We review the results and plan the next sprint together.']];
+  function day(iso, opt) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', opt || { day: 'numeric', month: 'long', year: 'numeric' }); }
+  function addDays(iso, n) { var d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  function monthName(iso, i) { var d = new Date(iso + 'T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + i); return d.toLocaleDateString('en-GB', { month: 'long' }); }
+  function pill(st) { var x = ST[st] || [st, 'yp-pill']; return '<span class="' + x[1] + '">' + esc(x[0]) + '</span>'; }
+
+  function spCard(sr) {
+    var p = sr.plan;
+    if (!p) return '<div class="yp-card"><div class="yp-sec blue"><p class="yp-kicker">This sprint</p><h2>Sprint plan</h2><p class="yp-muted">Your next sprint plan will appear here once it is ready.</p></div></div>';
+    return '<div class="yp-card"><div class="yp-sec blue"><p class="yp-kicker">Sprint plan</p><h2>' + esc(p.goal.t || p.code) + '</h2>' +
+      '<p>' + pill(p.status) + '</p>' +
+      (p.start ? '<p class="yp-muted">' + esc(day(p.start)) + ' to ' + esc(day(addDays(p.start, 89))) + '</p>' : '') +
+      '<a class="yp-link" href="' + HOME + '#/sprint">' + (sr.canDecide ? 'Read and approve the plan' : 'Open the sprint plan') + '</a></div></div>';
+  }
+
+  function viewSprint(sp, flash) {
+    call('sprint', sp ? { sp: sp } : {}).then(function (r) {
+      if (!r.ok) return fail(r, 'sprint');
+      CACHE.sprint = null;
+      var p = r.plan;
+      if (!p) { frame('<p class="yp-kicker">Sprint plan</p><h1>No plan yet</h1><p>Your sprint plan will appear here once we have prepared it with you.</p>', who(), 'sprint'); return; }
+      var used = 0, inc = 0;
+      p.lines.forEach(function (l) { var t = l.c.reduce(function (a, b) { return a + b; }, 0); if (l.k === 'b') used += t; if (l.k === 'd') inc -= t; });
+      var other = r.plans.length > 1 ? '<div class="yp-chips" aria-label="Other sprint plans">' + r.plans.map(function (x) {
+        return '<a href="' + HOME + '#/sprint/' + esc(x.sp) + '"' + (x.sp === p.sp ? ' aria-current="true"' : '') + '>' + esc(x.sp.slice(0, 4) + ' sprint ' + (+x.sp.slice(4))) + '</a>';
+      }).join('') + '</div>' : '';
+      var mh = [0, 1, 2].map(function (i) { return p.start ? monthName(p.start, i) : 'Month ' + (i + 1); });
+      var rows = p.lines.map(function (l) {
+        var tot = l.c.reduce(function (a, b) { return a + b; }, 0);
+        var tag = l.k === 'x' ? '<span class="yp-tag x">Extra</span>' : l.k === 'f' ? '<span class="yp-tag">Included</span>' : '';
+        return '<tr><th scope="row"><strong>' + esc(l.n) + '</strong> ' + tag + (l.d ? '<span class="yp-muted">' + esc(l.d) + '</span>' : '') + '</th>' +
+          l.c.map(function (c, i) { return '<td data-m="' + esc(mh[i]) + '"><b>' + (l.k === 'f' ? 'incl.' : c ? c : '·') + '</b>' + (l.t[i] ? '<span>' + esc(l.t[i]) + '</span>' : '') + '</td>'; }).join('') +
+          '<td class="yp-tot">' + (l.k === 'f' ? 'incl.' : tot) + '</td></tr>';
+      }).join('');
+      var ms = p.ms.filter(function (m) { return MC[m.k]; }).map(function (m) {
+        var f = function (v) { return v == null ? '·' : String(v); };
+        return '<tr><th scope="row">' + esc(MC[m.k]) + '</th><td>' + f(m.b) + '</td><td>' + f(m.w6) + '</td><td>' + f(m.w13) + '</td></tr>';
+      }).join('');
+      var ag = AG.map(function (a, i) { var x = p.ag[i] || {}; return '<div class="yp-agr"><span class="yp-tag">' + esc(a[0]) + '</span><strong>' + esc(x.t || a[1]) + '</strong><p>' + esc(x.d || a[2]) + '</p></div>'; }).join('');
+      var dec = '';
+      if (p.status === 'approved' || p.status === 'msa') dec = '<div class="yp-note">Approved' + (p.decidedAt ? ' on ' + esc(day(p.decidedAt)) : '') + (p.decidedBy ? ' by ' + esc(p.decidedBy) : '') + (p.decidedHow ? ' (' + esc(p.decidedHow.charAt(0).toLowerCase() + p.decidedHow.slice(1)) + ')' : '') + '.</div>';
+      else if (p.status === 'returned') dec = '<div class="yp-note">You asked for changes' + (p.decidedAt ? ' on ' + esc(day(p.decidedAt)) : '') + '. We are working on a new version.' + (p.note ? '<br><em>' + esc(p.note) + '</em>' : '') + '</div>';
+      var act = '';
+      if (p.status === 'open') {
+        if (!r.canDecide) act = '<div class="yp-card yp-act"><div class="yp-sec"><h2>Waiting for approval</h2><p>The One Approver of your team reviews and approves this plan.</p></div></div>';
+        else if (p.extra > 0) act = '<div class="yp-card yp-act"><div class="yp-sec"><h2>Ready to sign</h2><p>This plan includes ' + esc(cr(p.extra)) + ' on top of your box. Because that adds to your fee, your Contract Signer signs it with a code by text message. We will let them know.</p></div></div>';
+        else act = '<div class="yp-card yp-act"><div class="yp-sec"><h2>Your decision</h2><p>Happy with the plan? Approve it and we start cooking. Something to change? Tell us what, and we send a new version.</p>' +
+          '<div class="yp-row" style="justify-content:flex-start"><button type="button" class="yp-btn" data-ok>Approve the plan</button><button type="button" class="yp-btn ghost" data-ret>Ask for changes</button></div>' +
+          '<form class="yp-ret" hidden><div class="yp-field"><label for="yp-note">What should we change?</label><textarea id="yp-note" rows="4" maxlength="1000"></textarea></div><button class="yp-btn" type="submit">Send to YellowDolphins</button></form>' +
+          '<div data-err></div></div></div>';
+      }
+      frame((flash ? '<div class="yp-note" role="status">' + esc(flash) + '</div>' : '') +
+        '<p class="yp-kicker">Sprint plan ' + esc(p.code) + '</p><h1>' + esc(p.goal.t || 'Your sprint') + '</h1>' +
+        '<p>' + pill(p.status) + (p.start ? ' <span class="yp-muted">' + esc(day(p.start)) + ' to ' + esc(day(addDays(p.start, 89))) + '</span>' : '') + '</p>' + other + dec +
+        '<div class="yp-grid">' +
+        '<div class="yp-card"><div class="yp-sec"><p class="yp-kicker">The goal</p><h2>' + esc(p.goal.t) + '</h2><p>' + esc(p.goal.d) + '</p></div></div>' +
+        '<div class="yp-card"><div class="yp-sec blue"><p class="yp-kicker">The result</p><h2>' + esc(p.result.t) + '</h2><p>' + esc(p.result.d) + '</p></div></div></div>' +
+        '<h2 class="yp-h">Three months, three steps</h2><div class="yp-months">' + p.months.map(function (m, i) {
+          return '<div class="yp-card"><div class="yp-sec' + (i === 1 ? ' blue' : i === 2 ? ' orange' : '') + '"><p class="yp-kicker">' + esc(mh[i]) + (m.ph ? ' · ' + esc(m.ph) : '') + '</p><h2>' + esc(m.t) + '</h2><p>' + esc(m.d) + '</p></div></div>';
+        }).join('') + '</div>' +
+        '<h2 class="yp-h">What we cook</h2><div class="yp-card yp-tw"><table class="yp-tb yp-lines"><thead><tr><th scope="col">Dish</th>' + mh.map(function (m) { return '<th scope="col">' + esc(m) + '</th>'; }).join('') + '<th scope="col">Credits</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+        '<dl class="yp-dl yp-sum"><div><dt>From your box</dt><dd>' + esc(cr(used)) + ' of ' + esc(cr(p.boxCr + p.carry)) + '</dd></div>' +
+        (p.extra ? '<div><dt>Extra credits</dt><dd>' + esc(cr(p.extra)) + '</dd></div>' : '') +
+        (inc ? '<div><dt>Discount</dt><dd>' + esc(cr(inc)) + '</dd></div>' : '') + '</dl>' +
+        (ms ? '<h2 class="yp-h">How we measure</h2><div class="yp-card yp-tw"><table class="yp-tb"><thead><tr><th scope="col">Measure</th><th scope="col">Start</th><th scope="col">Week 6</th><th scope="col">Week 13</th></tr></thead><tbody>' + ms + '</tbody></table></div>' : '') +
+        '<h2 class="yp-h">What we agree on</h2><div class="yp-agrs">' + ag + '</div>' + act, who(), 'sprint');
+      if (!act || !r.canDecide || p.extra > 0) return;
+      var err = $('[data-err]', root), okb = $('[data-ok]', root), retb = $('[data-ret]', root), form = $('.yp-ret', root);
+      function decide(d, note, btn) {
+        btn.disabled = true; err.innerHTML = '';
+        call('sprint/decide', { sp: p.sp, v: p.v, d: d, note: note || '' }).then(function (x) {
+          if (x.ok) { CACHE.sprint = null; return viewSprint(p.sp, d === 'approve' ? 'Thank you. The plan is approved and we start cooking.' : 'Thank you. We will send you a new version.'); }
+          btn.disabled = false;
+          var m = x.reason === 'version' || x.reason === 'state' ? 'This plan changed in the meantime. Reload the page to see the latest version.' : x.reason === 'note' ? 'Please tell us briefly what to change.' : msg(x);
+          err.innerHTML = '<div class="yp-err" role="alert">' + esc(m) + '</div>';
+        });
+      }
+      okb.addEventListener('click', function () { decide('approve', '', okb); });
+      retb.addEventListener('click', function () { form.hidden = false; $('#yp-note', root).focus(); });
+      form.addEventListener('submit', function (e) { e.preventDefault(); decide('return', $('#yp-note', root).value, $('button[type=submit]', form)); });
+    });
+  }
+
   function viewHome() {
-    get('box').then(function (r) {
+    Promise.all([get('box'), get('sprint')]).then(function (rs) {
+      var r = rs[0], sr = rs[1];
       if (!r.ok) return fail(r, '');
+      if (!sr.ok) return fail(sr, '');
       frame(
         '<p class="yp-kicker">' + esc(ME.co.name) + '</p><h1>Hi ' + esc(ME.me.fn || 'there') + '</h1>' +
         '<p>Welcome to the YellowDolphins portal. This is where your box, sprint plans and documents come together.</p>' +
         '<div class="yp-grid">' + boxCard(r.box) +
-        '<div class="yp-card"><div class="yp-sec blue"><p class="yp-kicker">This sprint</p><h2>Sprint plan</h2><p class="yp-muted">Coming soon.</p></div></div>' +
+        spCard(sr) +
         '</div>', who(), '');
     });
   }
@@ -206,6 +293,7 @@
 
   function route() {
     var h = location.hash.replace(/^#\/?/, '').split('/');
+    if (h[0] === 'sprint') return viewSprint(h[1] ? decodeURIComponent(h[1]) : '');
     if (h[0] === 'menu') {
       if (!h[1]) return viewMenu();
       if (/^g\d$/.test(h[1])) return viewMenu(h[1].slice(1));
