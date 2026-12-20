@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var VER = 'v0.1.0';
+  var VER = 'v0.2.0';
   var API = '/portal/api/';
   var BASE = '/portal';
   var HOME = BASE + '/home';
@@ -31,14 +31,18 @@
 
   var root, logo;
 
-  function frame(inner, who) {
+  var NAV = [['', 'Home'], ['menu', 'Menu']];
+  function frame(inner, who, tab) {
     var brand = logo
       ? '<img class="yp-logo" src="' + esc(logo) + '" alt="YellowDolphins">'
       : '<span class="yp-word">YellowDolphins</span>';
+    var nav = who ? '<nav class="yp-nav" aria-label="Portal"><div class="yp-navin">' + NAV.map(function (n) {
+      return '<a href="' + HOME + (n[0] ? '#/' + n[0] : '#/') + '"' + (tab === n[0] ? ' aria-current="page"' : '') + '>' + n[1] + '</a>';
+    }).join('') + '</div></nav>' : '';
     root.innerHTML =
       '<header class="yp-top"><div class="yp-bar"><a href="' + HOME + '" style="text-decoration:none" aria-label="YellowDolphins portal">' + brand + '</a>' +
       (who ? '<div class="yp-who"><span>' + esc(who) + '</span><button type="button" class="yp-link" data-out>Sign out</button></div>' : '') +
-      '</div></header>' +
+      '</div></header>' + nav +
       '<main class="yp-main">' + inner + '</main>' +
       '<footer class="yp-foot">YellowDolphins Agency B.V. · <a href="/privacy-policy">Privacy policy</a></footer>';
     var out = $('[data-out]', root);
@@ -111,21 +115,110 @@
     loading();
   }
 
+  var ME = null, CACHE = {};
+  function eur(n) { return '\u20ac' + Number(n || 0).toLocaleString('en-US'); }
+  function cr(n) { return (Math.round(n * 10) / 10) + (n === 1 ? ' credit' : ' credits'); }
+  function get(key) {
+    if (CACHE[key]) return Promise.resolve(CACHE[key]);
+    return call(key).then(function (r) { if (r.ok) CACHE[key] = r; return r; });
+  }
+  function who() { return [ME.me.fn, ME.me.ln].filter(Boolean).join(' ') || ME.me.email; }
+  function fail(r, tab) {
+    if (r.status === 401) { location.href = BASE + '/login'; return; }
+    frame('<div class="yp-narrow"><div class="yp-card"><div class="yp-err" role="alert">' + esc(msg(r)) + '</div><button class="yp-btn" type="button" data-retry>Try again</button></div></div>', ME ? who() : '', tab);
+    $('[data-retry]', root).addEventListener('click', function () { location.reload(); });
+  }
+
+  function boxCard(b) {
+    if (!b) return '<div class="yp-card"><div class="yp-sec"><p class="yp-kicker">Your box</p><h2>No box yet</h2><p class="yp-muted">Once your Marketing in a Box subscription starts, you will see it here.</p><a class="yp-link" href="' + HOME + '#/menu">See the menu</a></div></div>';
+    var line = b.custom ? 'Custom box, tailored to your plan.' : cr(b.cpm) + ' a month' + (b.bonus ? ' + ' + cr(b.bonus) + ' bonus' : '');
+    return '<div class="yp-card"><div class="yp-sec"><p class="yp-kicker">Your box</p><h2>' + esc(b.name) + '</h2>' +
+      '<dl class="yp-dl">' +
+      '<div><dt>Credits</dt><dd>' + esc(line) + '</dd></div>' +
+      (b.sprint && !b.custom ? '<div><dt>Per 90-day sprint</dt><dd>' + esc(cr(b.sprint)) + '</dd></div>' : '') +
+      (b.amount ? '<div><dt>Sprint fee</dt><dd>' + esc(eur(b.amount)) + ' <span class="yp-muted">excl. VAT</span></dd></div>' : '') +
+      (b.xoff ? '<div><dt>Extra credits</dt><dd>' + b.xoff + '% off</dd></div>' : '') +
+      '</dl><a class="yp-link" href="' + HOME + '#/menu">See what you can cook with it</a></div></div>';
+  }
+
+  function viewHome() {
+    get('box').then(function (r) {
+      if (!r.ok) return fail(r, '');
+      frame(
+        '<p class="yp-kicker">' + esc(ME.co.name) + '</p><h1>Hi ' + esc(ME.me.fn || 'there') + '</h1>' +
+        '<p>Welcome to the YellowDolphins portal. This is where your box, sprint plans and documents come together.</p>' +
+        '<div class="yp-grid">' + boxCard(r.box) +
+        '<div class="yp-card"><div class="yp-sec blue"><p class="yp-kicker">This sprint</p><h2>Sprint plan</h2><p class="yp-muted">Coming soon.</p></div></div>' +
+        '</div>', who(), '');
+    });
+  }
+
+  var KIND = { a: 'In every box', m: 'Monthly', p: 'One-off', r: 'On request' };
+  function price(x) {
+    if (x.t === 'r' || !x.c) return 'On request';
+    return cr(x.c) + (x.t === 'p' ? '' : ' a month');
+  }
+  var GC = ['#1D335B', '#009FE3', '#F19034', '#FEC800', '#1E8A4C'];
+
+  function viewMenu(group) {
+    get('menu').then(function (r) {
+      if (!r.ok) return fail(r, 'menu');
+      var g = group === '' || group == null ? -1 : +group;
+      var chips = '<div class="yp-chips" role="group" aria-label="Filter by group"><a href="' + HOME + '#/menu"' + (g < 0 ? ' aria-current="true"' : '') + '>All</a>' +
+        r.groups.map(function (n, i) { return '<a href="' + HOME + '#/menu/g' + i + '"' + (g === i ? ' aria-current="true"' : '') + '>' + esc(n) + '</a>'; }).join('') + '</div>';
+      var list = r.dishes.filter(function (x) { return g < 0 || x.g === g; });
+      var cards = list.map(function (x) {
+        return '<a class="yp-card yp-dish" href="' + HOME + '#/menu/' + encodeURIComponent(x.s) + '" style="border-top-color:' + (GC[x.g] || GC[0]) + '">' +
+          '<span class="yp-tag">' + esc(KIND[x.t] || '') + '</span><h3>' + esc(x.n) + '</h3><p>' + esc(x.d) + '</p>' +
+          '<span class="yp-price">' + esc(price(x)) + '</span></a>';
+      }).join('');
+      frame('<p class="yp-kicker">The menu</p><h1>What we can cook</h1>' +
+        '<p>Every dish runs on your credits. Monthly dishes run all sprint; one-off dishes are cooked once.</p>' + chips +
+        '<div class="yp-dishes">' + (cards || '<p class="yp-muted">No dishes in this group.</p>') + '</div>', who(), 'menu');
+    });
+  }
+
+  function viewDish(slug) {
+    get('menu').then(function (r) {
+      if (!r.ok) return fail(r, 'menu');
+      var by = {}; r.dishes.forEach(function (x) { by[x.s] = x; });
+      var x = by[slug];
+      if (!x) { location.hash = '#/menu'; return; }
+      var heads = ["What's included", 'What you provide', 'Not included', 'Good to know'];
+      var link = function (s) { return by[s] ? '<a href="' + HOME + '#/menu/' + encodeURIComponent(s) + '">' + esc(by[s].n) + '</a>' : ''; };
+      var fmt = x.fv.length ? '<div class="yp-card"><div class="yp-sec orange"><h2>Options</h2><ul class="yp-opts">' + x.fv.map(function (f) {
+        return '<li><strong>' + esc(f.n) + '</strong><span>' + esc(f.c ? cr(f.c) + (x.t === 'p' ? '' : ' a month') : 'On request') + '</span></li>';
+      }).join('') + '</ul></div></div>' : '';
+      var rel = [x.rq.length ? '<p><strong>Requires</strong> ' + x.rq.map(link).filter(Boolean).join(', ') + '</p>' : '',
+        x.pw.length ? '<p><strong>Pairs well with</strong> ' + x.pw.map(link).filter(Boolean).join(', ') + '</p>' : ''].join('');
+      frame('<p><a class="yp-link" href="' + HOME + '#/menu">\u2190 Back to the menu</a></p>' +
+        '<p class="yp-kicker">' + esc(r.groups[x.g] || '') + '</p><h1>' + esc(x.n) + '</h1>' +
+        '<p class="yp-lead">' + esc(x.p || x.d) + '</p>' +
+        '<p><span class="yp-tag">' + esc(KIND[x.t] || '') + '</span> <span class="yp-price">' + esc(price(x)) + '</span></p>' +
+        '<div class="yp-grid">' + fmt + x.b.map(function (t, i) {
+          return t ? '<div class="yp-card"><div class="yp-sec' + (i === 1 ? ' blue' : i === 2 ? ' orange' : '') + '"><h2>' + heads[i] + '</h2><p>' + esc(t) + '</p></div></div>' : '';
+        }).join('') + '</div>' + (rel ? '<div class="yp-rel">' + rel + '</div>' : ''), who(), 'menu');
+      window.scrollTo(0, 0);
+    });
+  }
+
+  function route() {
+    var h = location.hash.replace(/^#\/?/, '').split('/');
+    if (h[0] === 'menu') {
+      if (!h[1]) return viewMenu();
+      if (/^g\d$/.test(h[1])) return viewMenu(h[1].slice(1));
+      return viewDish(decodeURIComponent(h[1]));
+    }
+    viewHome();
+  }
+
   function home() {
     loading();
     call('me').then(function (r) {
-      if (r.status === 401) { location.href = BASE + '/login'; return; }
-      if (!r.ok) { frame('<div class="yp-narrow"><div class="yp-card"><div class="yp-err" role="alert">' + esc(msg(r)) + '</div><button class="yp-btn" type="button" onclick="location.reload()">Try again</button></div></div>'); return; }
-      var me = r.me || {}, co = r.co || {};
-      frame(
-        '<p class="yp-kicker">' + esc(co.name) + '</p><h1>Hi ' + esc(me.fn || 'there') + '</h1>' +
-        '<p>Welcome to the YellowDolphins portal. This is where your box, sprint plans and documents come together.</p>' +
-        '<div class="yp-grid">' +
-        '<div class="yp-card"><div class="yp-sec"><h2>Your box</h2><p class="yp-muted">Coming soon.</p></div></div>' +
-        '<div class="yp-card"><div class="yp-sec blue"><h2>Sprint plan</h2><p class="yp-muted">Coming soon.</p></div></div>' +
-        '</div>',
-        [me.fn, me.ln].filter(Boolean).join(' ') || me.email
-      );
+      if (!r.ok) return fail(r, '');
+      ME = r;
+      window.addEventListener('hashchange', route);
+      route();
     });
   }
 
