@@ -3,6 +3,7 @@
   var VER = 'v0.1.0';
   var API = '/portal/api/';
   var BASE = '/portal';
+  var HOME = BASE + '/home';
 
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(sel, el) { return (el || document).querySelector(sel); }
@@ -35,7 +36,7 @@
       ? '<img class="yp-logo" src="' + esc(logo) + '" alt="YellowDolphins">'
       : '<span class="yp-word">YellowDolphins</span>';
     root.innerHTML =
-      '<header class="yp-top"><div class="yp-bar"><a href="' + BASE + '" style="text-decoration:none" aria-label="YellowDolphins portal">' + brand + '</a>' +
+      '<header class="yp-top"><div class="yp-bar"><a href="' + HOME + '" style="text-decoration:none" aria-label="YellowDolphins portal">' + brand + '</a>' +
       (who ? '<div class="yp-who"><span>' + esc(who) + '</span><button type="button" class="yp-link" data-out>Sign out</button></div>' : '') +
       '</div></header>' +
       '<main class="yp-main">' + inner + '</main>' +
@@ -97,7 +98,7 @@
         if (cd.value.length !== 6) return stepCode(MSG.code);
         b.disabled = true; b.textContent = 'Signing in…';
         call('auth/verify', { email: state.email, code: cd.value }).then(function (r) {
-          r.ok ? (location.href = BASE) : stepCode(msg(r));
+          r.ok ? (location.href = HOME) : stepCode(msg(r));
         });
       });
       $('[data-back]', root).addEventListener('click', function () { stepEmail(); });
@@ -106,7 +107,7 @@
         call('auth/start', { email: state.email }).then(function (r) { r.ok ? stepCode() : stepCode(msg(r)); });
       });
     }
-    call('me').then(function (r) { r.ok ? (location.href = BASE) : stepEmail(); });
+    call('me').then(function (r) { r.ok ? (location.href = HOME) : stepEmail(); });
     loading();
   }
 
